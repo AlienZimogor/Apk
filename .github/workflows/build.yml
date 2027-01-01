@@ -9,9 +9,9 @@ jobs:
         run: |
           SDK=$ANDROID_HOME
           BT=$(ls $SDK/build-tools | tail -1)
-          JAR=$SDK/platforms/android-34/android.jar
+          JAR=$(ls -d $SDK/platforms/android-* | tail -1)/android.jar
           mkdir -p out
-          javac -nowarn -bootclasspath $JAR -d out MfrcClient.java
+          javac -nowarn --release 11 -cp $JAR -d out MfrcClient.java
           $SDK/build-tools/$BT/d8 --lib $JAR --output out out/MfrcClient*.class
           cp out/classes.dex mfrc_client.dex
       - uses: actions/upload-artifact@v4
