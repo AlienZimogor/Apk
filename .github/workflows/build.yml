@@ -7,13 +7,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: compile dex
         run: |
-          SDK=$ANDROID_HOME
-          BT=$(ls $SDK/build-tools | tail -1)
-          JAR=$(ls -d $SDK/platforms/android-* | tail -1)/android.jar
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls "$SDK/build-tools" | tail -1)
+          JAR=$(ls -d "$SDK"/platforms/android-* | tail -1)/android.jar
           mkdir -p out
-          javac -nowarn --release 11 -cp $JAR -d out MfrcClient.java
-          $SDK/build-tools/$BT/d8 --lib $JAR --output out out/MfrcClient*.class
+          javac -nowarn --release 11 -cp "$JAR" -d out MfrcClient.java
+          "$SDK/build-tools/$BT/d8" --lib "$JAR" --output out out/MfrcClient*.class
           cp out/classes.dex mfrc_client.dex
+          ls -la mfrc_client.dex
       - uses: actions/upload-artifact@v4
         with:
           name: mfrc-client
