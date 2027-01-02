@@ -1,21 +1,29 @@
-name: build
+name: build-apk
 on: [workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: compile dex
+      - name: build
         run: |
+          set -e
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          BT=$(ls "$SDK/build-tools" | tail -1)
-          JAR=$(ls -d "$SDK"/platforms/android-* | tail -1)/android.jar
-          mkdir -p out
-          javac -nowarn --release 11 -cp "$JAR" -d out MfrcClient.java
-          "$SDK/build-tools/$BT/d8" --lib "$JAR" --output out out/MfrcClient*.class
-          cp out/classes.dex mfrc_client.dex
-          ls -la mfrc_client.dex
+          BT=$(ls "$SDK/build-tools" | sort -V | tail -1)
+          JAR=$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)/android.jar
+          export PATH="$SDK/build-tools/$BT:$PATH"
+          mkdir -p gen obj
+          aapt2 link -o base.apk -I "$JAR" --manifest AndroidManifest.xml --java gen
+          javac -nowarn --release 11 -cp "$JAR" -d obj $(find src gen -name '*.java')
+          d8 --lib "$JAR" --min-api 26 --release --output . $(find obj -name '*.class')
+          zip -uj base.apk classes.dex
+          zipalign -f 4 base.apk aligned.apk
+          keytool -genkeypair -keystore ks.jks -alias k -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=MFRC"
+          apksigner sign --ks ks.jks --ks-pass pass:android --key-pass pass:android \
+            --out mfrc-enabler.apk aligned.apk
+          ls -la mfrc-enabler.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mfrc-client
-          path: mfrc_client.dex
+          name: mfrc-enabler
+          path: mfrc-enabler.apk
